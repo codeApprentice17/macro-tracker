@@ -268,3 +268,14 @@ test("a food can be added against a target, eaten again by servings and deleted"
   await tick();
   assert.match(app.$("#today-totals").textContent, /12 \/ 30 g/);
 });
+
+test("a food being typed in offers a web search for its nutrition facts", () => {
+  const app = newPage();
+  createFrame(app.root, "Test").mount([today], { user: {}, isAdmin: true, store: memoryStore() });
+  const search = app.$("#food-search");
+  assert.equal(search.hidden, true);
+  app.$("#food-name").value = "Chick-fil-A sandwich";
+  app.$("#food-name").dispatchEvent(new app.window.Event("input"));
+  assert.equal(search.hidden, false);
+  assert.equal(search.querySelector("a").href, "https://www.google.com/search?q=Chick-fil-A%20sandwich%20nutrition%20facts");
+});

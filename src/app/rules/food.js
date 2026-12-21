@@ -116,3 +116,6 @@ export function myFoods(entries) {
 }
 
 export const recentFoods = (entries) => myFoods(entries).map(({ food }) => food);
+
+// Where to read up on a food that has to be typed in, such as a restaurant's sandwich
+export const nutritionSearchUrl = (name) => `https://www.google.com/search?q=${encodeURIComponent(`${name.trim()} nutrition facts`)}`;
