@@ -279,3 +279,11 @@ test("a food being typed in offers a web search for its nutrition facts", () => 
   assert.equal(search.hidden, false);
   assert.equal(search.querySelector("a").href, "https://www.google.com/search?q=Chick-fil-A%20sandwich%20nutrition%20facts");
 });
+
+test("each tab in the bottom bar has an icon above its name", () => {
+  const app = newPage();
+  createFrame(app.root, "Test").mount([today, foods, targets], { user: {}, isAdmin: true, store: memoryStore() });
+  const tabs = [...app.root.querySelectorAll(".tab-bar button")];
+  assert.deepEqual(tabs.map((tab) => [tab.textContent, !!tab.querySelector("svg[aria-hidden] > *")]),
+    [["Today", true], ["My foods", true], ["Targets", true]]);
+});

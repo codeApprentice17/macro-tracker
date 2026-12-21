@@ -26,7 +26,8 @@ select { width: 100%; }
 .demo { margin: 0; padding: 0.25rem 1rem; background: #fff1d6; font-size: 0.85rem; }
 .tab-bar { position: fixed; inset: auto 0 0; display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); background: #fff; border-top: 1px solid var(--border); }
 .tab-bar:empty { display: none; }
-.tab-bar button { flex: 1; max-width: 10rem; min-height: 3.5rem; border: 0; background: none; }
+.tab-bar button { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; max-width: 10rem; min-height: 3.5rem; border: 0; background: none; font-size: 0.8rem; }
+.tab-bar svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tab-bar [aria-current] { color: var(--accent); font-weight: bold; }
 .totals { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin: 0 0 1.5rem; }
 .totals div { padding: 0.5rem 0.75rem; background: #fff; border: 1px solid var(--border); border-radius: 0.5rem; }

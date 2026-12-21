@@ -6,6 +6,7 @@ import { nutrientFields } from "./nutrient-fields.js";
 export const targets = {
   id: "targets",
   title: "Targets",
+  icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   mount(container, context) {
     const saved = context.list("targets");
     const fields = nutrientFields("target");

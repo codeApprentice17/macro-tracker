@@ -19,9 +19,12 @@ export function createFrame(root, name) {
     }
   }
 
-  function pane(id, title) {
+  // "icon" is the inside of a 24 by 24 line drawing, written in the code, never typed by a user
+  function pane(id, title, icon) {
     const section = element("section", { id: `screen-${id}`, hidden: true });
-    const tab = element("button", { type: "button", textContent: title, onclick: () => show(id) });
+    const tab = element("button", { type: "button", onclick: () => show(id) });
+    if (icon) tab.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+    tab.append(title);
     main.append(section);
     nav.append(tab);
     panes.set(id, { section, tab });
@@ -57,7 +60,7 @@ export function createFrame(root, name) {
       };
       const screens = features.filter((feature) => (isAdmin || !feature.adminOnly) && !(phone && feature.phone === false));
       for (const feature of screens) {
-        const stop = feature.mount(pane(feature.id, feature.title), context);
+        const stop = feature.mount(pane(feature.id, feature.title, feature.icon), context);
         if (typeof stop === "function") stops.push(stop);
       }
       return screens[0]?.id;
