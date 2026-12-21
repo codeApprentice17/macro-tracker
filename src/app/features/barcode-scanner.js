@@ -24,14 +24,14 @@ const PAUSE = 150;
 // This many failures in a row means the reader itself is not working
 const MAX_FAILURES = 10;
 
-export function barcodeScanner({ found }) {
+export function barcodeScanner({ found, prefix = "barcode", label = "Scan barcode" }) {
   const video = element("video", { muted: true, autoplay: true, hidden: true });
   video.setAttribute("playsinline", "");
-  const number = element("input", { id: "barcode-number", inputMode: "numeric", autocomplete: "off" });
-  const start = button("Scan barcode", () => scan());
+  const number = element("input", { id: `${prefix}-number`, inputMode: "numeric", autocomplete: "off" });
+  const start = button(label, () => scan());
   const cancel = button("Stop camera", () => { stop(); status.textContent = ""; });
   cancel.hidden = true;
-  const status = element("p", { id: "barcode-status", role: "status" });
+  const status = element("p", { id: `${prefix}-status`, role: "status" });
   const hint = element("p", { hidden: true }, element("small", {}, "Hold the barcode level and well lit, about 6 inches (15 cm) away."));
   const typed = () => {
     stop();

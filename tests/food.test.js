@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { foods } from "../src/app/features/foods.js";
 import { targets } from "../src/app/features/targets.js";
 import { today } from "../src/app/features/today.js";
 import { DEFAULT_TARGETS, NUTRIENTS, dayOf, eatenFood, fill, foodProblem, matchingFoods, perServing, progress, readAmounts, recentFoods,
@@ -174,6 +175,70 @@ test("the camera asks for a sharp picture, and the first barcode seen is used", 
   } finally {
     globalThis.fetch = real;
   }
+});
+
+test("one barcode is one food, and an edit keeps earlier names with it", () => {
+  const eaten = [
+    { name: "Clif Bar", at: "1", day: "d", code: "0722252160812", calories: 1 },
+    { name: "My bar", at: "2", day: "d", code: "722252160812", calories: 2 },
+    { name: "Toast", at: "1", day: "d", calories: 3 }
+  ];
+  assert.deepEqual(recentFoods(eaten).map((food) => food.name), ["My bar", "Toast"]);
+  const edit = { id: "e", name: "Rye toast", at: "3", per: { calories: 80 }, aliases: ["toast"] };
+  assert.deepEqual(recentFoods([...eaten, edit]).map((food) => food.name), ["Rye toast", "My bar"]);
+});
+
+test("a saved food can be edited and updated from a barcode, leaving logged days alone", async () => {
+  const app = newPage();
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ product: BAR }) });
+  const store = memoryStore();
+  const press = async (text) => {
+    [...app.window.document.querySelectorAll("button")].find((b) => b.textContent === text).click();
+    await tick();
+  };
+  try {
+    createFrame(app.root, "Test").mount([today, foods], { user: {}, isAdmin: true, store });
+    app.$("#food-name").value = "bar";
+    app.$("#food-calories").value = "100";
+    app.$("#food-fiber").value = "3";
+    await app.submit("#food-form");
+
+    await press("Edit");
+    app.$("#edit-barcode-scan-number").value = "722252160812";
+    [...app.$("#edit-form").querySelectorAll("button")].find((b) => b.textContent === "Look up").click();
+    await tick();
+    assert.equal(app.$("#edit-calories").value, "260");
+    assert.equal(app.$("#edit-fiber").value, "3");
+    await app.submit("#edit-form");
+
+    assert.match(app.$("#foods-rows").textContent, /Clif Bar.*260 kcal/);
+    assert.equal(app.$("#foods-rows").querySelectorAll("li").length, 1);
+    assert.match(app.$("#today-totals").textContent, /100 \/ 2000 kcal/);
+    app.$("#food-name").value = "clif";
+    app.$("#food-name").dispatchEvent(new app.window.Event("input"));
+    app.$("#food-suggestions button").click();
+    assert.equal(app.$("#food-calories").value, "260");
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("two foods can be merged into the one to keep", async () => {
+  const app = newPage();
+  createFrame(app.root, "Test").mount([today, foods], { user: {}, isAdmin: true, store: memoryStore() });
+  for (const [name, calories] of [["PB", "90"], ["Peanut Butter", "190"]]) {
+    app.$("#food-name").value = name;
+    app.$("#food-calories").value = calories;
+    await app.submit("#food-form");
+  }
+  app.$('[aria-label="Edit PB"]').click();
+  app.$("#edit-merge-into").value = "0";
+  app.$("#edit-merge button").click();
+  await tick();
+  assert.equal(app.$("#foods-rows").querySelectorAll("li").length, 1);
+  assert.match(app.$("#foods-rows").textContent, /Peanut Butter.*190 kcal/);
+  assert.match(app.$("#today-totals").textContent, /280 \/ 2000 kcal/);
 });
 
 test("recent foods list each name once, newest first", () => {

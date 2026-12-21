@@ -1,10 +1,11 @@
 // What was eaten today, against the daily targets.
 import { element, button } from "../../core/dom.js";
 import { NUTRIENTS, dayOf, eatenFood, fill, foodProblem, foodsOn, matchingFoods, perServing, progress, readAmounts, readNumber,
-  servingName, servingsProblem, targetsFrom, totals } from "../rules/food.js";
-import { cleanBarcode, productFood, productUrl, sameBarcode } from "../rules/food-database.js";
+  recentFoods, servingName, servingsProblem, targetsFrom, totals } from "../rules/food.js";
+import { cleanBarcode, sameBarcode } from "../rules/food-database.js";
 import { barcodeScanner } from "./barcode-scanner.js";
 import { nutrientFields } from "./nutrient-fields.js";
+import { lookUpProduct, sourceNote } from "./product-lookup.js";
 
 const amounts = (food) => NUTRIENTS.filter(({ key }) => key in food)
   .map(({ key, label, unit }) => (key === "calories" ? `${food[key]} ${unit}` : `${label.toLowerCase()} ${food[key]} ${unit}`))
@@ -16,12 +17,16 @@ export const today = {
   mount(container, context) {
     const savedFoods = context.list("food");
     const savedTargets = context.list("targets");
+    // Changes made on the My foods screen
+    const savedEdits = context.list("saved_foods");
     let foods = [];
+    let edits = [];
     let targets = targetsFrom();
 
     const summary = element("dl", { id: "today-totals", className: "totals" });
     const name = element("input", { id: "food-name", autocomplete: "off" });
     const fields = nutrientFields("food", ({ key }) => key !== "calories", " per serving");
+    const known = () => [...foods, ...edits];
     const suggestions = element("ul", { id: "food-suggestions", className: "rows suggestions", ariaLabel: "Foods you have eaten" });
     const size = element("input", { id: "food-serving", autocomplete: "off", placeholder: "Such as 40 g or 1 cup" });
     const servings = element("input", { id: "food-servings", inputMode: "decimal", autocomplete: "off", defaultValue: "1" });
@@ -41,9 +46,8 @@ export const today = {
     let code = "";
     let lookups = 0;
     const scanner = barcodeScanner({ found: (text) => lookUp(cleanBarcode(text)) });
-    const source = element("p", { id: "food-source", hidden: true }, element("small", {}, "From ",
-      element("a", { href: "https://world.openfoodfacts.org", target: "_blank", rel: "noopener" }, "Open Food Facts"),
-      " (ODbL), added by volunteers. Check it against the label."));
+    const source = sourceNote();
+    source.id = "food-source";
     const form = element("form", { id: "food-form", className: "stack", noValidate: true },
       scanner.node,
       element("label", {}, "Food", name), suggestions, chosen, source, values,
@@ -83,15 +87,13 @@ export const today = {
     async function lookUp(scanned) {
       const mine = ++lookups;
       if (!scanned) return (message.textContent = "A barcode has 8 to 14 digits.");
-      const had = foods.filter((food) => sameBarcode(food.code, scanned)).sort((a, b) => b.at.localeCompare(a.at))[0];
+      const had = recentFoods(known()).find((food) => sameBarcode(food.code, scanned));
       if (had) return choose(had);
       clearForm();
       message.textContent = "Looking up the barcode…";
       let product;
       try {
-        const response = await fetch(productUrl(scanned));
-        if (!response.ok && response.status !== 404) throw new Error(response.status);
-        product = productFood((await response.json()).product);
+        product = await lookUpProduct(scanned);
       } catch {
         if (mine === lookups) message.textContent = "Open Food Facts did not answer. Try again, or enter the food yourself.";
         return;
@@ -151,7 +153,7 @@ export const today = {
         code = "";
         source.hidden = true;
       }
-      suggestions.replaceChildren(...matchingFoods(foods, name.value).map((food) => element("li", {},
+      suggestions.replaceChildren(...matchingFoods(known(), name.value).map((food) => element("li", {},
         button(`${food.name}, per ${servingName(food)}`, () => choose(food)))));
     });
 
@@ -175,6 +177,7 @@ export const today = {
       element("h3", {}, "Eaten today"), rows);
 
     savedFoods.watch((list) => { foods = list; draw(); });
+    savedEdits.watch((list) => { edits = list; });
     savedTargets.watch((list) => { targets = targetsFrom(list.find((entry) => entry.id === "daily")); draw(); });
 
     // An app left open overnight starts the new day when it is looked at again
