@@ -17,7 +17,6 @@ const FILES = [
   "src/app/features/today.js",
   "src/app/rules/food-database.js",
   "src/app/rules/food.js",
-  "src/core/backup.js",
   "src/core/cloud/account.js",
   "src/core/cloud/auth.js",
   "src/core/cloud/demo.js",
