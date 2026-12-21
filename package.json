@@ -1,0 +1,27 @@
+{
+  "name": "my-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "python3 -m http.server 8000 --bind 127.0.0.1",
+    "test": "node --test",
+    "test:rules": "npx -y firebase-tools@16.0.1 emulators:exec --only firestore --project demo-rules \"node --test security/rules.mjs\"",
+    "lint": "eslint .",
+    "files": "node scripts/files.js",
+    "setup": "node scripts/setup.js",
+    "migrate": "node scripts/migrate.js",
+    "setup:github": "node scripts/github.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "eslint": "^10.17.0",
+    "firebase": "^13.5.1",
+    "globals": "^17.15.0",
+    "jsdom": "^31.3.0"
+  }
+}

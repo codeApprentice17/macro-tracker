@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+
+# Node
+node_modules/
+coverage/
+*.log
+
+# Local settings and secrets
+.env
+.env.*
+.claude/settings.local.json
+
+# Real data can hold personal information, so spreadsheets stay on your computer
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.tsv
+*.ods
+*.numbers
+
+# Firebase
+.firebase/
+
+# Made while testing the template
+.combinations-*/

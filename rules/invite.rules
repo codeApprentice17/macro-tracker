@@ -1,0 +1,59 @@
+rules_version = '2';
+// Access: invite. One team shares the data, and only people the owner invites get in.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Staff are listed by user ID, each with a role: "owner", "admin", "staff" or "removed".
+    // Signing in alone grants nothing.
+    function me() {
+      return /databases/$(database)/documents/staff/$(request.auth.uid);
+    }
+    function hasRole(roles) {
+      return request.auth != null && exists(me()) && get(me()).data.get('role', 'staff') in roles;
+    }
+    function isStaff() {
+      return hasRole(['owner', 'admin', 'staff']);
+    }
+    function isAdmin() {
+      return hasRole(['owner', 'admin']);
+    }
+    function isOwner() {
+      return hasRole(['owner']);
+    }
+    function invitee(email) {
+      return request.auth != null && request.auth.token.email_verified == true && request.auth.token.email == email;
+    }
+
+    // The team's lists. Staff read and change them, except that only admins change a list whose name
+    // starts with "admin_". Add narrower rules here when your business rules need them.
+    match /spaces/shared/{list}/{entry} {
+      allow read: if isStaff();
+      allow write: if isAdmin() || (isStaff() && !list.matches('admin_.*'));
+    }
+
+    // There is one owner. Only they change the list, and they stop being owner only by making
+    // someone else owner in the same write.
+    match /staff/{uid} {
+      function role() {
+        return request.resource.data.role;
+      }
+      allow get: if request.auth != null && (request.auth.uid == uid || isOwner());
+      allow list: if isOwner();
+      // Added by the owner's invite, or by someone invited by email who has proved the address is theirs
+      allow create: if (isOwner() && uid != request.auth.uid && role() == 'staff')
+        || (request.auth != null && request.auth.uid == uid && invitee(request.resource.data.email)
+          && role() == 'staff'
+          && request.resource.data.name == get(/databases/$(database)/documents/invites/$(request.auth.token.email)).data.name
+          && !existsAfter(/databases/$(database)/documents/invites/$(request.auth.token.email)));
+      allow update: if isOwner() && (uid != request.auth.uid
+        ? role() in ['admin', 'staff', 'removed'] || (role() == 'owner' && getAfter(me()).data.role == 'admin')
+        : role() == 'owner' || (role() == 'admin'
+          && getAfter(/databases/$(database)/documents/staff/$(request.resource.data.handedTo)).data.role == 'owner'));
+    }
+
+    // Invitations for addresses that already had a login, each used once
+    match /invites/{email} {
+      allow get, delete: if isOwner() || invitee(email);
+      allow create, update: if isOwner();
+    }
+  }
+}

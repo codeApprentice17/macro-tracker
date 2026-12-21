@@ -1,0 +1,99 @@
+# Tests every pull request. After a merge, deploys develop to a test link and main to the live app,
+# each only if the tests pass. Deployment stays off until the repository variable FIREBASE_PROJECT is set.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+# The tests only need to read the code
+permissions:
+  contents: read
+
+env:
+  PROJECT: ${{ vars.FIREBASE_PROJECT }}
+  FIREBASE_TOOLS: 16.0.1
+
+# A newer push makes an older pull request run pointless. A deploy is never cut off half way.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:rules
+
+  # A temporary test link for what is on develop. Only the site goes up: the security rules are shared
+  # with the live app, so they are deployed from main alone.
+  preview:
+    name: Deploy test link
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FIREBASE_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Sign in to Firebase
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then
+            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret; see SETUP.md."
+            exit 1
+          fi
+          # Outside the checkout, which is what gets published
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase.json" >> "$GITHUB_ENV"
+      - name: Deploy
+        run: |
+          npx -y "firebase-tools@$FIREBASE_TOOLS" hosting:channel:deploy develop --expires 7d --no-authorized-domains \
+            --project "$PROJECT" --non-interactive --json > "$RUNNER_TEMP/deploy.json" || { cat "$RUNNER_TEMP/deploy.json"; exit 1; }
+          url=$(jq -r '.result[].url' "$RUNNER_TEMP/deploy.json")
+          echo "Test link (expires in 7 days): $url" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The live app
+  production:
+    name: Deploy live app
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.FIREBASE_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Sign in to Firebase
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then
+            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret; see SETUP.md."
+            exit 1
+          fi
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase.json" >> "$GITHUB_ENV"
+      - name: Deploy
+        run: |
+          npx -y "firebase-tools@$FIREBASE_TOOLS" deploy --only firestore:rules,hosting --project "$PROJECT" --non-interactive
+          echo "Live app: https://$PROJECT.web.app" >> "$GITHUB_STEP_SUMMARY"

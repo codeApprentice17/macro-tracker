@@ -1,0 +1,38 @@
+rules_version = '2';
+// Access: open. Anyone can create an account. Data is private, and can be shared with a household.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Everything not listed here is denied, and nothing is open to an unverified email address
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // A person's lists, and those of a household they were invited to. New lists need no change here.
+    match /spaces/{space}/{list}/{entry} {
+      allow read, write: if verified() && (request.auth.uid == space
+        || request.auth.token.email in get(/databases/$(database)/documents/households/$(space)).data.members);
+    }
+
+    // Which household an account has chosen to join
+    match /profiles/{uid} {
+      allow read, write: if verified() && request.auth.uid == uid;
+    }
+
+    // Who has been invited, stored under the inviting account's id
+    match /households/{ownerId} {
+      allow read: if verified() && (request.auth.uid == ownerId
+        || (resource != null && request.auth.token.email in resource.data.members));
+
+      allow create, update: if verified() && request.auth.uid == ownerId
+        && request.resource.data.keys().hasOnly(['owner', 'members'])
+        && request.resource.data.owner == request.auth.token.email
+        && request.resource.data.members is list
+        && request.resource.data.members.size() <= 20;
+
+      // A member may take themselves off the list, and change nothing else
+      allow update: if verified() && request.auth.token.email in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members == resource.data.members.removeAll([request.auth.token.email]);
+    }
+  }
+}

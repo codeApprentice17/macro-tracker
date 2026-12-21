@@ -1,0 +1,13 @@
+{
+  "firestore": { "rules": "firestore.rules" },
+  "emulators": { "firestore": { "port": 8080 } },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "**/.*", "**/.*/**", "**/node_modules/**", "tests/**", "security/**", "migration-reference/**", "scripts/**", "rules/**", "**/*.md",
+      "package*.json", "eslint.config.js", "LICENSE", "firebase.json", "firestore.rules",
+      "**/*.{xlsx,xls,xlsm,csv,tsv,ods,numbers,log}"
+    ],
+    "headers": [{ "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+  }
+}
