@@ -2,12 +2,12 @@
 import { readFileSync } from "node:fs";
 import { after, describe, test } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 
 const environments = [];
 after(() => Promise.all(environments.map((environment) => environment.cleanup())));
 
-const rulesFile = (access) => new URL(`../rules/${access}.rules`, import.meta.url);
+const rulesFile = () => new URL("../firestore.rules", import.meta.url);
 
 // Loads one rules file, and seeds it with records the rules themselves would not let us write
 async function start(access, records) {
@@ -45,48 +45,5 @@ describe("open", async () => {
     await assertFails(setDoc(doc(as("cat"), "households/ann"), { owner: "cat@example.test", members: [] }));
     await assertSucceeds(updateDoc(doc(as("bob"), "households/ann"), { members: [] }));
     await assertFails(getDoc(doc(as("bob"), "spaces/ann/tasks/1")));
-  });
-});
-
-describe("invite", async () => {
-  const as = await start("invite", {
-    "staff/ann": { role: "owner" },
-    "staff/bob": { role: "staff" },
-    "staff/old": { role: "removed" },
-    "invites/new@example.test": { name: "New" },
-    "spaces/shared/tasks/1": { id: "1" }
-  });
-
-  test("only the team reaches the data, and only admins change admin_ lists", async () => {
-    await assertSucceeds(setDoc(doc(as("bob"), "spaces/shared/tasks/2"), { id: "2" }));
-    await assertFails(setDoc(doc(as("bob"), "spaces/shared/admin_settings/1"), { id: "1" }));
-    await assertSucceeds(setDoc(doc(as("ann"), "spaces/shared/admin_settings/1"), { id: "1" }));
-    await assertSucceeds(getDoc(doc(as("bob"), "spaces/shared/admin_settings/1")));
-    await assertFails(getDoc(doc(as("old"), "spaces/shared/tasks/1")));
-    await assertFails(getDoc(doc(as("stranger"), "spaces/shared/tasks/1")));
-    await assertFails(setDoc(doc(as("bob"), "spaces/bob/tasks/1"), { id: "1" }));
-  });
-
-  test("nobody promotes themselves, and ownership moves in one write", async () => {
-    await assertFails(updateDoc(doc(as("bob"), "staff/bob"), { role: "admin" }));
-    await assertFails(setDoc(doc(as("stranger"), "staff/stranger"), { role: "staff" }));
-    await assertFails(updateDoc(doc(as("ann"), "staff/ann"), { role: "admin" }));
-    const database = as("ann");
-    const batch = writeBatch(database);
-    batch.update(doc(database, "staff/bob"), { role: "owner" });
-    batch.update(doc(database, "staff/ann"), { role: "admin", handedTo: "bob" });
-    await assertSucceeds(batch.commit());
-  });
-
-  test("an invited, verified address joins once", async () => {
-    const entry = { name: "New", email: "new@example.test", role: "staff" };
-    await assertFails(setDoc(doc(as("new", false), "staff/new"), entry));
-    await assertFails(setDoc(doc(as("new"), "staff/new"), entry));
-    const database = as("new");
-    const batch = writeBatch(database);
-    batch.set(doc(database, "staff/new"), entry);
-    batch.delete(doc(database, "invites/new@example.test"));
-    await assertSucceeds(batch.commit());
-    await assertFails(deleteDoc(doc(database, "staff/new")));
   });
 });

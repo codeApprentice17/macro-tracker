@@ -1,5 +1,5 @@
 // Network first, so a reachable server always wins; the saved copy is for when it is not
-const APP = "my-app";
+const APP = "macro-tracker";
 const CACHE = `${APP}-v1`;
 // Written by "npm run files"
 const FILES = [
@@ -19,15 +19,11 @@ const FILES = [
   "src/core/cloud/firebase-config.js",
   "src/core/cloud/firebase.js",
   "src/core/cloud/household.js",
-  "src/core/cloud/invite.js",
   "src/core/cloud/open.js",
   "src/core/cloud/roles.js",
   "src/core/cloud/start.js",
-  "src/core/cloud/team.js",
   "src/core/dom.js",
   "src/core/frame.js",
-  "src/core/local/start.js",
-  "src/core/local/store.js",
   "src/main.js",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
