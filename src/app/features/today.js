@@ -1,6 +1,6 @@
 // What was eaten today, against the daily targets.
 import { element, button } from "../../core/dom.js";
-import { NUTRIENTS, dayOf, foodProblem, foodsOn, progress, readAmounts, recentFoods, totals } from "../rules/food.js";
+import { NUTRIENTS, dayOf, fill, foodProblem, foodsOn, progress, readAmounts, recentFoods, targetsFrom, totals } from "../rules/food.js";
 import { nutrientFields } from "./nutrient-fields.js";
 
 const amounts = (food) => NUTRIENTS.filter(({ key }) => key in food)
@@ -14,7 +14,7 @@ export const today = {
     const savedFoods = context.list("food");
     const savedTargets = context.list("targets");
     let foods = [];
-    let targets = {};
+    let targets = targetsFrom();
 
     const summary = element("dl", { id: "today-totals", className: "totals" });
     const name = element("input", { id: "food-name", autocomplete: "off" });
@@ -41,10 +41,14 @@ export const today = {
       summary.replaceChildren(...NUTRIENTS.map((nutrient) => {
         const { key, label, unit } = nutrient;
         const target = targets[key];
-        return element("div", {},
+        // The bar only repeats the numbers beside it, so screen readers skip it
+        const bar = element("span", { className: "bar", ariaHidden: "true" }, element("span"));
+        bar.firstChild.style.width = `${fill(sums[key], target)}%`;
+        return element("div", { className: key },
           element("dt", {}, label),
           element("dd", {}, element("strong", {}, `${sums[key]}${target === undefined ? "" : ` / ${target}`} ${unit}`)),
-          element("dd", {}, progress(nutrient, sums[key], target)));
+          element("dd", {}, progress(nutrient, sums[key], target)),
+          element("dd", {}, bar));
       }));
       rows.replaceChildren(...(eaten.length ? eaten.map((food) => element("li", {},
         element("span", {}, element("strong", {}, food.name), element("small", {}, amounts(food))),
@@ -76,7 +80,7 @@ export const today = {
       element("h3", {}, "Eaten today"), rows);
 
     savedFoods.watch((list) => { foods = list; draw(); });
-    savedTargets.watch((list) => { targets = list.find((entry) => entry.id === "daily") ?? {}; draw(); });
+    savedTargets.watch((list) => { targets = targetsFrom(list.find((entry) => entry.id === "daily")); draw(); });
 
     // An app left open overnight starts the new day when it is looked at again
     const page = document;
