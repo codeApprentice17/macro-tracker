@@ -4,6 +4,7 @@ import { targets } from "../src/app/features/targets.js";
 import { today } from "../src/app/features/today.js";
 import { DEFAULT_TARGETS, NUTRIENTS, dayOf, eatenFood, fill, foodProblem, matchingFoods, perServing, progress, readAmounts, recentFoods,
   servingName, servingsProblem, targetsFrom, totals } from "../src/app/rules/food.js";
+import { barcode, productFood } from "../src/app/rules/food-database.js";
 import { createFrame } from "../src/core/frame.js";
 import { newPage, tick } from "./helpers.js";
 
@@ -106,6 +107,43 @@ test("choosing a suggestion fills in what one serving holds", async () => {
   app.$("#food-calories").value = "160";
   await app.submit("#food-form");
   assert.match(app.$("#today-totals").textContent, /460 \/ 2000 kcal/);
+});
+
+const BAR = { product_name: "Clif Bar", brands: "Clif", serving_size: "68 g", serving_quantity: 68,
+  nutriments: { "energy-kcal_100g": 382.35, proteins_100g: 16.18, carbohydrates_100g: 58.82, fat_100g: 10.29 } };
+
+test("a product record is given per serving, or per 100 g", () => {
+  assert.deepEqual(productFood(BAR), { name: "Clif Bar", serving: "68 g", per: { calories: 260, protein: 11, carbs: 40, fat: 7 } });
+  assert.deepEqual(productFood({ product_name: "Oats", brands: "Acme,Other", nutriments: { "energy-kcal_100g": 380 } }),
+    { name: "Acme Oats", serving: "100 g", per: { calories: 380 } });
+  assert.equal(productFood(undefined), null);
+  assert.equal(barcode(" 7 22252-16081 2"), "0722252160812");
+});
+
+test("a barcode fills the form, and the next time uses the saved values", async () => {
+  const app = newPage();
+  const real = globalThis.fetch;
+  let asked = 0;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ((asked += 1), { product: BAR }) });
+  const lookUp = async () => {
+    app.$("#barcode-number").value = "722252160812";
+    [...app.window.document.querySelectorAll("button")].find((b) => b.textContent === "Look up").click();
+    await tick();
+  };
+  try {
+    createFrame(app.root, "Test").mount([today], { user: {}, isAdmin: true, store: memoryStore() });
+    await lookUp();
+    assert.equal(app.$("#food-calories").value, "260");
+    assert.match(app.$("#food-message").textContent, /No fiber listed/);
+    app.$("#food-fiber").value = "5";
+    await app.submit("#food-form");
+    await lookUp();
+    assert.equal(app.$("#food-fiber").value, "5");
+    assert.equal(app.$("#food-values").hidden, true);
+    assert.equal(asked, 1);
+  } finally {
+    globalThis.fetch = real;
+  }
 });
 
 test("recent foods list each name once, newest first", () => {

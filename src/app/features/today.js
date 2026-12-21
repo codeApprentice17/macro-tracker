@@ -2,6 +2,8 @@
 import { element, button } from "../../core/dom.js";
 import { NUTRIENTS, dayOf, eatenFood, fill, foodProblem, foodsOn, matchingFoods, perServing, progress, readAmounts, readNumber,
   servingName, servingsProblem, targetsFrom, totals } from "../rules/food.js";
+import { barcode, productFood, productUrl } from "../rules/food-database.js";
+import { barcodeScanner } from "./barcode-scanner.js";
 import { nutrientFields } from "./nutrient-fields.js";
 
 const amounts = (food) => NUTRIENTS.filter(({ key }) => key in food)
@@ -35,8 +37,16 @@ export const today = {
       chosen.hidden = true;
       values.hidden = false;
     }
+    // The barcode of the food in the form, and a count so that a slow answer to an old scan is dropped
+    let code = "";
+    let lookups = 0;
+    const scanner = barcodeScanner({ found: (text) => lookUp(barcode(text)) });
+    const source = element("p", { id: "food-source", hidden: true }, element("small", {}, "From ",
+      element("a", { href: "https://world.openfoodfacts.org", target: "_blank", rel: "noopener" }, "Open Food Facts"),
+      " (ODbL), added by volunteers. Check it against the label."));
     const form = element("form", { id: "food-form", className: "stack", noValidate: true },
-      element("label", {}, "Food", name), suggestions, chosen, values,
+      scanner.node,
+      element("label", {}, "Food", name), suggestions, chosen, source, values,
       element("label", {}, "Servings eaten", servings),
       element("button", { type: "submit", className: "primary" }, "Add food"),
       message);
@@ -60,11 +70,55 @@ export const today = {
       servings.value = "1";
       message.textContent = "";
       chosenName = food.name;
+      code = food.code ?? "";
+      source.hidden = true;
       chosenValues.textContent = `Per ${servingName(food)}: ${amounts(per)}`;
       chosen.hidden = false;
       values.hidden = true;
       servings.focus();
       servings.select();
+    }
+
+    // A barcode scanned before uses the values saved then, with any edits made to them
+    async function lookUp(scanned) {
+      const mine = ++lookups;
+      if (!scanned) return (message.textContent = "Enter the barcode number.");
+      const had = foods.filter((food) => food.code === scanned).sort((a, b) => b.at.localeCompare(a.at))[0];
+      if (had) return choose(had);
+      clearForm();
+      message.textContent = "Looking up the barcode…";
+      let product;
+      try {
+        const response = await fetch(productUrl(scanned));
+        if (!response.ok && response.status !== 404) throw new Error(response.status);
+        product = productFood((await response.json()).product);
+      } catch {
+        if (mine === lookups) message.textContent = "Open Food Facts did not answer. Try again, or enter the food yourself.";
+        return;
+      }
+      if (mine !== lookups) return;
+      if (!product) {
+        code = scanned;
+        message.textContent = "Product not found. Enter it from the label, and the next scan will remember it.";
+        return;
+      }
+      choose({ ...product, code: scanned });
+      source.hidden = false;
+      // Missing amounts would otherwise count as zero without being noticed
+      const missing = NUTRIENTS.filter(({ key }) => !(key in product.per));
+      if (missing.length) {
+        showValues();
+        message.textContent = `No ${missing.map(({ label }) => label.toLowerCase()).join(" or ")} listed. Fill in from the label.`;
+      }
+    }
+
+    function clearForm() {
+      form.reset();
+      code = "";
+      chosenName = "";
+      source.hidden = true;
+      suggestions.replaceChildren();
+      showValues();
     }
 
     function draw() {
@@ -92,6 +146,11 @@ export const today = {
     name.addEventListener("input", () => {
       // A different name is a different food, so its values need to be seen
       if (name.value !== chosenName) showValues();
+      // Clearing the name starts a different food
+      if (!name.value) {
+        code = "";
+        source.hidden = true;
+      }
       suggestions.replaceChildren(...matchingFoods(foods, name.value).map((food) => element("li", {},
         button(`${food.name}, per ${servingName(food)}`, () => choose(food)))));
     });
@@ -105,10 +164,10 @@ export const today = {
         if (foodProblem({ name: name.value.trim(), ...per })) showValues();
         return;
       }
-      add(eatenFood(name.value.trim(), per, eaten, size.value.trim()));
-      form.reset();
-      suggestions.replaceChildren();
-      showValues();
+      lookups += 1;
+      scanner.stop();
+      add(eatenFood(name.value.trim(), per, eaten, size.value.trim(), code));
+      clearForm();
     });
 
     container.append(element("h2", {}, "Today"), summary,
@@ -121,6 +180,9 @@ export const today = {
     // An app left open overnight starts the new day when it is looked at again
     const page = document;
     page.addEventListener("visibilitychange", draw);
-    return () => page.removeEventListener("visibilitychange", draw);
+    return () => {
+      scanner.stop();
+      page.removeEventListener("visibilitychange", draw);
+    };
   }
 };

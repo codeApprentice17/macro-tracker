@@ -7,6 +7,7 @@ header { padding: 0.75rem 1rem; background: var(--accent); color: #fff; }
 h1 { margin: 0; font-size: 1.3rem; }
 main { max-width: 50rem; margin: 0 auto; padding: 1rem; overflow-wrap: anywhere; }
 /* 16px inputs stop iPhones zooming in; 44px targets are easy to tap */
+video { width: 100%; border-radius: 0.5rem; background: #000; }
 input, select, button, textarea { font: inherit; font-size: 1rem; min-height: 2.75rem; padding: 0.5rem 0.75rem; }
 button { cursor: pointer; }
 .primary { background: var(--accent); border: 1px solid var(--accent); color: #fff; }

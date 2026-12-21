@@ -37,8 +37,10 @@ export const servingName = (food, word = "serving") => (food.serving ? `${word} 
 
 // A logged food keeps what was eaten under each nutrient, so totals (and older copies of the app) read it
 // as before, with what one serving holds beside it
-export const eatenFood = (name, per, servings, serving) => ({
+export const eatenFood = (name, per, servings, serving, code) => ({
   name,
+  // The barcode, if it was scanned, so the next scan finds these values again
+  ...(code && { code }),
   // How much one serving is, in the person's words, such as "40 g". Left out when blank.
   ...(serving && { serving }),
   ...Object.fromEntries(Object.entries(per).map(([key, amount]) => [key, Math.round(amount * servings * 10) / 10])),
