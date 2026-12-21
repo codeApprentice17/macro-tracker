@@ -14,6 +14,7 @@ const amounts = (food) => NUTRIENTS.filter(({ key }) => key in food)
 export const today = {
   id: "today",
   title: "Today",
+  icon: '<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/>',
   mount(container, context) {
     const savedFoods = context.list("food");
     const savedTargets = context.list("targets");
