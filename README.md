@@ -26,7 +26,7 @@ Then open http://localhost:8000. Until Firebase is set up it runs in demo mode: 
 | `src/core/` | The frame the screens sit in |
 | `firestore.rules` | Who can read and write |
 
-A screen is `{ id, title, mount(container, context) }`, where `context.list("name")` gives `watch`, `save` and `remove` for a saved list. `src/app/features/tasks.js`, with `src/app/rules/tasks.js` and `tests/tasks.test.js`, is an example to replace.
+A screen is `{ id, title, mount(container, context) }`, where `context.list("name")` gives `watch`, `save` and `remove` for a saved list. `src/app/features/today.js`, with `src/app/rules/food.js` and `tests/food.test.js`, shows the pattern.
 
 ## Check
 
