@@ -12,6 +12,8 @@ button { cursor: pointer; }
 .primary { background: var(--accent); border: 1px solid var(--accent); color: #fff; }
 .stack { display: grid; gap: 0.75rem; max-width: 24rem; margin-bottom: 1.5rem; }
 .stack label { display: grid; gap: 0.25rem; }
+.fields { display: grid; gap: 0.75rem; }
+#food-chosen { display: grid; gap: 0.5rem; justify-items: start; }
 .stack p { margin: 0; }
 .stack p:empty { display: none; }
 .rows { list-style: none; padding: 0; }
@@ -36,3 +38,7 @@ button { cursor: pointer; }
 @media (min-width: 700px) { .totals { grid-template-columns: repeat(4, 1fr); } }
 .rows span { flex: 1 1 12rem; }
 .rows small { display: block; }
+.suggestions { margin: -0.5rem 0 0; }
+.suggestions:empty { display: none; }
+.suggestions li { padding: 0; }
+.suggestions button { width: 100%; text-align: left; border: 0; background: #fff; }

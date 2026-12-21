@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { targets } from "../src/app/features/targets.js";
 import { today } from "../src/app/features/today.js";
-import { DEFAULT_TARGETS, NUTRIENTS, dayOf, fill, foodProblem, progress, readAmounts, recentFoods, targetsFrom, totals } from "../src/app/rules/food.js";
+import { DEFAULT_TARGETS, NUTRIENTS, dayOf, eatenFood, fill, foodProblem, matchingFoods, perServing, progress, readAmounts, recentFoods,
+  servingName, servingsProblem, targetsFrom, totals } from "../src/app/rules/food.js";
 import { createFrame } from "../src/core/frame.js";
 import { newPage, tick } from "./helpers.js";
 
@@ -64,12 +65,55 @@ test("recommended targets apply until a person sets their own", () => {
   assert.deepEqual(targetsFrom({ id: "daily", protein: 140, fat: 0 }), { ...DEFAULT_TARGETS, protein: 140, fat: 0 });
 });
 
+test("servings multiply what one serving holds", () => {
+  const food = eatenFood("Oats", { calories: 150, protein: 5.5 }, 1.5);
+  assert.deepEqual([food.calories, food.protein, food.servings], [225, 8.3, 1.5]);
+  assert.deepEqual(perServing(food), { calories: 150, protein: 5.5 });
+  assert.deepEqual(perServing({ name: "Egg", calories: 70, day: "x" }), { calories: 70 });
+  assert.match(servingsProblem(0), /above 0/);
+  assert.match(servingsProblem(NaN), /above 0/);
+});
+
+test("a serving says how much it is, when given", () => {
+  assert.equal(servingName(eatenFood("Oats", { calories: 150 }, 1, "40 g")), "serving (40 g)");
+  assert.equal(servingName(eatenFood("Oats", { calories: 150 }, 1, "")), "serving");
+});
+
+test("suggestions match part of a name, those starting with it first", () => {
+  const foods = [{ name: "Rice pudding", at: "1" }, { name: "Brown rice", at: "2" }, { name: "Egg", at: "3" }];
+  assert.deepEqual(matchingFoods(foods, " RIC").map((food) => food.name), ["Rice pudding", "Brown rice"]);
+  assert.deepEqual(matchingFoods(foods, ""), []);
+});
+
+test("choosing a suggestion fills in what one serving holds", async () => {
+  const app = newPage();
+  createFrame(app.root, "Test").mount([today], { user: {}, isAdmin: true, store: memoryStore() });
+  app.$("#food-name").value = "Oats";
+  app.$("#food-serving").value = "40 g";
+  app.$("#food-calories").value = "150";
+  app.$("#food-servings").value = "2";
+  await app.submit("#food-form");
+  app.$("#food-name").value = "oa";
+  app.$("#food-name").dispatchEvent(new app.window.Event("input"));
+  app.$("#food-suggestions button").click();
+  assert.deepEqual(["name", "serving", "servings", "calories"].map((id) => app.$(`#food-${id}`).value),
+    ["Oats", "40 g", "1", "150"]);
+  assert.equal(app.$("#food-suggestions").textContent, "");
+  assert.equal(app.$("#food-values").hidden, true);
+  assert.match(app.$("#food-chosen").textContent, /Per serving \(40 g\): 150 kcal/);
+  app.$("#food-chosen button").click();
+  assert.equal(app.$("#food-values").hidden, false);
+  app.$("#food-calories").value = "160";
+  await app.submit("#food-form");
+  assert.match(app.$("#today-totals").textContent, /460 \/ 2000 kcal/);
+});
+
 test("recent foods list each name once, newest first", () => {
   const foods = [{ name: "Oats", at: "1", calories: 1 }, { name: "Egg", at: "2" }, { name: "oats", at: "3", calories: 2 }];
   assert.deepEqual(recentFoods(foods).map((food) => [food.name, food.calories]), [["oats", 2], ["Egg", undefined]]);
 });
 
-test("a food can be added against a target, repeated and deleted", async () => {
+test("a food can be added against a target, eaten again by servings and deleted", async () => {
   const app = newPage();
   createFrame(app.root, "Test").mount([today, targets], { user: {}, isAdmin: true, store: memoryStore() });
   app.$("#target-fiber").value = "30";
@@ -79,9 +123,14 @@ test("a food can be added against a target, repeated and deleted", async () => {
   app.$("#food-fiber").value = "12";
   await app.submit("#food-form");
   assert.match(app.$("#today-totals").textContent, /12 \/ 30 g18 g to go/);
-  app.$("#recent-rows button").click();
-  await tick();
-  assert.match(app.$("#today-totals").textContent, /24 \/ 30 g/);
+  app.$("#food-name").value = "bea";
+  app.$("#food-name").dispatchEvent(new app.window.Event("input"));
+  app.$("#food-suggestions button").click();
+  assert.equal(app.$("#food-calories").value, "200");
+  app.$("#food-servings").value = "1,5";
+  await app.submit("#food-form");
+  assert.match(app.$("#today-totals").textContent, /30 \/ 30 g/);
+  assert.equal(app.$("#food-servings").value, "1");
   app.$("#food-rows button").click();
   await tick();
   assert.match(app.$("#today-totals").textContent, /12 \/ 30 g/);
