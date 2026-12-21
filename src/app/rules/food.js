@@ -10,6 +10,14 @@ export const NUTRIENTS = [
   { key: "fiber", label: "Fiber", unit: "g", goal: true }
 ];
 
+// Where everyone starts: the US FDA's Daily Values, the general figures on food labels, for a
+// 2,000 kcal day. They are not worked out for any one person.
+export const DEFAULT_TARGETS = { calories: 2000, protein: 50, carbs: 275, fat: 78, fiber: 28 };
+
+// A person's own amounts, with the recommended one wherever they have not set one
+export const targetsFrom = (saved) =>
+  Object.fromEntries(NUTRIENTS.map(({ key }) => [key, saved?.[key] ?? DEFAULT_TARGETS[key]]));
+
 // The calendar day where the person is, as YYYY-MM-DD
 export const dayOf = (date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
@@ -40,6 +48,9 @@ export const foodsOn = (foods, day) => foods.filter((food) => food.day === day).
 // Added in tenths, so that 0.1 and 0.2 make 0.3
 export const totals = (foods) => Object.fromEntries(NUTRIENTS.map(({ key }) =>
   [key, foods.reduce((sum, food) => sum + Math.round((food[key] ?? 0) * 10), 0) / 10]));
+
+// How much of the bar to fill, from 0 to 100. Nothing to show without a target.
+export const fill = (total, target) => (target === undefined ? 0 : Math.min(100, target ? (total / target) * 100 : total ? 100 : 0));
 
 export function progress({ unit, goal }, total, target) {
   if (target === undefined) return "No target set";

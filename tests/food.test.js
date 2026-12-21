@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { targets } from "../src/app/features/targets.js";
 import { today } from "../src/app/features/today.js";
-import { NUTRIENTS, dayOf, foodProblem, progress, readAmounts, recentFoods, totals } from "../src/app/rules/food.js";
+import { DEFAULT_TARGETS, NUTRIENTS, dayOf, fill, foodProblem, progress, readAmounts, recentFoods, targetsFrom, totals } from "../src/app/rules/food.js";
 import { createFrame } from "../src/core/frame.js";
 import { newPage, tick } from "./helpers.js";
 
@@ -50,6 +50,18 @@ test("progress says what is left, over or reached", () => {
   assert.equal(progress(protein, 90, 120), "30 g to go");
   assert.equal(progress(protein, 130, 120), "Target reached");
   assert.equal(progress(protein, 130, undefined), "No target set");
+});
+
+test("a bar fills toward the target and stops when full", () => {
+  assert.equal(fill(50, 200), 25);
+  assert.equal(fill(300, 200), 100);
+  assert.equal(fill(50, undefined), 0);
+  assert.equal(fill(0, 0), 0);
+});
+
+test("recommended targets apply until a person sets their own", () => {
+  assert.deepEqual(targetsFrom(), DEFAULT_TARGETS);
+  assert.deepEqual(targetsFrom({ id: "daily", protein: 140, fat: 0 }), { ...DEFAULT_TARGETS, protein: 140, fat: 0 });
 });
 
 test("recent foods list each name once, newest first", () => {
