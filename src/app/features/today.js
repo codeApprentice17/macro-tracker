@@ -2,7 +2,7 @@
 import { element, button } from "../../core/dom.js";
 import { NUTRIENTS, dayOf, eatenFood, fill, foodProblem, foodsOn, matchingFoods, perServing, progress, readAmounts, readNumber,
   servingName, servingsProblem, targetsFrom, totals } from "../rules/food.js";
-import { barcode, productFood, productUrl } from "../rules/food-database.js";
+import { cleanBarcode, productFood, productUrl, sameBarcode } from "../rules/food-database.js";
 import { barcodeScanner } from "./barcode-scanner.js";
 import { nutrientFields } from "./nutrient-fields.js";
 
@@ -40,7 +40,7 @@ export const today = {
     // The barcode of the food in the form, and a count so that a slow answer to an old scan is dropped
     let code = "";
     let lookups = 0;
-    const scanner = barcodeScanner({ found: (text) => lookUp(barcode(text)) });
+    const scanner = barcodeScanner({ found: (text) => lookUp(cleanBarcode(text)) });
     const source = element("p", { id: "food-source", hidden: true }, element("small", {}, "From ",
       element("a", { href: "https://world.openfoodfacts.org", target: "_blank", rel: "noopener" }, "Open Food Facts"),
       " (ODbL), added by volunteers. Check it against the label."));
@@ -82,8 +82,8 @@ export const today = {
     // A barcode scanned before uses the values saved then, with any edits made to them
     async function lookUp(scanned) {
       const mine = ++lookups;
-      if (!scanned) return (message.textContent = "Enter the barcode number.");
-      const had = foods.filter((food) => food.code === scanned).sort((a, b) => b.at.localeCompare(a.at))[0];
+      if (!scanned) return (message.textContent = "A barcode has 8 to 14 digits.");
+      const had = foods.filter((food) => sameBarcode(food.code, scanned)).sort((a, b) => b.at.localeCompare(a.at))[0];
       if (had) return choose(had);
       clearForm();
       message.textContent = "Looking up the barcode…";

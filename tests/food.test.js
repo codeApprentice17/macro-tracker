@@ -4,7 +4,7 @@ import { targets } from "../src/app/features/targets.js";
 import { today } from "../src/app/features/today.js";
 import { DEFAULT_TARGETS, NUTRIENTS, dayOf, eatenFood, fill, foodProblem, matchingFoods, perServing, progress, readAmounts, recentFoods,
   servingName, servingsProblem, targetsFrom, totals } from "../src/app/rules/food.js";
-import { barcode, productFood } from "../src/app/rules/food-database.js";
+import { cleanBarcode, productFood, sameBarcode } from "../src/app/rules/food-database.js";
 import { createFrame } from "../src/core/frame.js";
 import { newPage, tick } from "./helpers.js";
 
@@ -117,7 +117,9 @@ test("a product record is given per serving, or per 100 g", () => {
   assert.deepEqual(productFood({ product_name: "Oats", brands: "Acme,Other", nutriments: { "energy-kcal_100g": 380 } }),
     { name: "Acme Oats", serving: "100 g", per: { calories: 380 } });
   assert.equal(productFood(undefined), null);
-  assert.equal(barcode(" 7 22252-16081 2"), "0722252160812");
+  assert.equal(cleanBarcode(" 7 22252 16081 2"), "722252160812");
+  assert.equal(cleanBarcode("12ab"), "");
+  assert.ok(sameBarcode("0722252160812", "722252160812"));
 });
 
 test("a barcode fills the form, and the next time uses the saved values", async () => {
@@ -141,6 +143,34 @@ test("a barcode fills the form, and the next time uses the saved values", async 
     assert.equal(app.$("#food-fiber").value, "5");
     assert.equal(app.$("#food-values").hidden, true);
     assert.equal(asked, 1);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("the camera asks for a sharp picture, and the first barcode seen is used", async () => {
+  const app = newPage();
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ product: BAR }) });
+  let asked;
+  let stopped = 0;
+  app.window.BarcodeDetectionAPI = { BarcodeDetector: class { detect = async () => [{ rawValue: "722252160812" }]; } };
+  Object.defineProperty(app.window.navigator, "mediaDevices", { value: {
+    getUserMedia: async ({ video }) => ((asked = video), { getTracks: () => [{ stop: () => (stopped += 1) }] })
+  } });
+  app.window.HTMLMediaElement.prototype.play = async () => {};
+  try {
+    createFrame(app.root, "Test").mount([today], { user: {}, isAdmin: true, store: memoryStore() });
+    app.$("section").hidden = false;
+    // The test page counts as out of sight unless told otherwise
+    Object.defineProperty(app.window.document, "hidden", { value: false });
+    Object.defineProperty(app.$("video"), "readyState", { value: 4 });
+    [...app.window.document.querySelectorAll("button")].find((b) => b.textContent === "Scan barcode").click();
+    await tick();
+    await tick();
+    assert.deepEqual([asked.facingMode, asked.width.ideal, asked.height.ideal], ["environment", 1920, 1080]);
+    assert.equal(app.$("#food-name").value, "Clif Bar");
+    assert.equal(stopped, 1);
   } finally {
     globalThis.fetch = real;
   }

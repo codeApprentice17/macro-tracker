@@ -1,12 +1,14 @@
 // Turns an Open Food Facts product record into a food. No page or database code here.
 // Data: https://world.openfoodfacts.org, under the Open Database License.
 
-// Digits only, with a 12 digit (UPC-A) number written as the 13 digits it stands for, so that a scanned and a
-// typed code match
-export function barcode(text) {
-  const digits = String(text ?? "").replace(/\D/g, "");
-  return digits.length === 12 ? `0${digits}` : digits;
+// Product barcodes are 8 to 14 digits. Returns "" for anything else.
+export function cleanBarcode(text) {
+  const digits = String(text ?? "").replace(/\s/g, "");
+  return /^\d{8,14}$/.test(digits) ? digits : "";
 }
+
+// Readers differ in whether they keep leading zeros (a UPC is an EAN with a zero in front)
+export const sameBarcode = (a, b) => Boolean(a && b) && a.replace(/^0+/, "") === b.replace(/^0+/, "");
 
 export const productUrl = (code) =>
   `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,serving_size,serving_quantity,nutriments`;
