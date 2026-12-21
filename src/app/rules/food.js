@@ -22,12 +22,35 @@ export const targetsFrom = (saved) =>
 export const dayOf = (date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 
+// A typed number, with a decimal comma accepted
+export const readNumber = (typed) => Number(String(typed ?? "").trim().replace(",", ".") || NaN);
+
+export const servingsProblem = (servings) =>
+  (Number.isFinite(servings) && servings > 0 ? "" : "Servings eaten: enter a number above 0.");
+
+// What one serving holds. Foods logged before servings existed were one serving.
+export const perServing = (food) => food.per ??
+  Object.fromEntries(NUTRIENTS.filter(({ key }) => key in food).map(({ key }) => [key, food[key]]));
+
+// "serving (40 g)", or just "serving" where the size was not given
+export const servingName = (food, word = "serving") => (food.serving ? `${word} (${food.serving})` : word);
+
+// A logged food keeps what was eaten under each nutrient, so totals (and older copies of the app) read it
+// as before, with what one serving holds beside it
+export const eatenFood = (name, per, servings, serving) => ({
+  name,
+  // How much one serving is, in the person's words, such as "40 g". Left out when blank.
+  ...(serving && { serving }),
+  ...Object.fromEntries(Object.entries(per).map(([key, amount]) => [key, Math.round(amount * servings * 10) / 10])),
+  per,
+  servings
+});
+
 // Typed text to numbers. Blank fields are left out, and a decimal comma is accepted.
 export function readAmounts(typed) {
   const amounts = {};
   for (const { key } of NUTRIENTS) {
-    const text = String(typed[key] ?? "").trim().replace(",", ".");
-    if (text) amounts[key] = Number(text);
+    if (String(typed[key] ?? "").trim()) amounts[key] = readNumber(typed[key]);
   }
   return amounts;
 }
@@ -59,12 +82,21 @@ export function progress({ unit, goal }, total, target) {
   return left >= 0 ? `${left} ${unit} left` : `${-left} ${unit} over`;
 }
 
-// The latest version of each food eaten, by name, for adding again
-export function recentFoods(foods, limit = 8) {
+// Foods eaten before whose name holds what has been typed, those starting with it first
+export function matchingFoods(foods, typed, limit = 5) {
+  const text = typed.trim().toLowerCase();
+  if (!text) return [];
+  const starts = (food) => (food.name.toLowerCase().startsWith(text) ? 0 : 1);
+  return recentFoods(foods).filter((food) => food.name.toLowerCase().includes(text))
+    .sort((a, b) => starts(a) - starts(b)).slice(0, limit);
+}
+
+// The latest version of each food eaten, by name, newest first
+export function recentFoods(foods) {
   const seen = new Map();
   for (const food of [...foods].sort((a, b) => b.at.localeCompare(a.at))) {
     const name = food.name.toLowerCase();
     if (!seen.has(name)) seen.set(name, food);
   }
-  return [...seen.values()].slice(0, limit);
+  return [...seen.values()];
 }
