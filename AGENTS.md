@@ -4,7 +4,7 @@ Before changing anything, read [DEVELOPMENT.md](DEVELOPMENT.md): how to design, 
 
 ## Where things go
 
-- A screen is a file in `src/app/features/`, listed in `index.js` there. It is `{ id, title, mount(container, context) }`, and `context.list("name")` gives `watch`, `save` and `remove` for a saved list. `src/app/features/tasks.js`, with `src/app/rules/tasks.js` and `tests/tasks.test.js`, is an example to replace.
+- A screen is a file in `src/app/features/`, listed in `index.js` there. It is `{ id, title, mount(container, context) }`, and `context.list("name")` gives `watch`, `save` and `remove` for a saved list. `src/app/features/today.js`, with `src/app/rules/food.js` and `tests/food.test.js`, shows the pattern.
 - Rules and calculations go in `src/app/rules/`, with no page or database code.
 - `src/core/` is the frame shared with the template. Build on it rather than changing it, and do not add a framework or build step.
 - `firestore.rules` decides who can read and write.
