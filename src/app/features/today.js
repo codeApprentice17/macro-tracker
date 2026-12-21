@@ -1,6 +1,6 @@
 // What was eaten today, against the daily targets.
 import { element, button } from "../../core/dom.js";
-import { NUTRIENTS, dayOf, eatenFood, fill, foodProblem, foodsOn, matchingFoods, perServing, progress, readAmounts, readNumber,
+import { NUTRIENTS, dayOf, eatenFood, fill, foodProblem, foodsOn, matchingFoods, nutritionSearchUrl, perServing, progress, readAmounts, readNumber,
   recentFoods, servingName, servingsProblem, targetsFrom, totals } from "../rules/food.js";
 import { cleanBarcode, sameBarcode } from "../rules/food-database.js";
 import { barcodeScanner } from "./barcode-scanner.js";
@@ -38,9 +38,17 @@ export const today = {
     const chosen = element("p", { id: "food-chosen", hidden: true }, chosenValues,
       button("Edit values", () => { showValues(); size.focus(); }));
     let chosenName = "";
+    // For a food that has to be typed in: offered while the value boxes are open
+    const searchLink = element("a", { target: "_blank", rel: "noopener noreferrer" }, "Search the web for nutrition facts");
+    const search = element("p", { id: "food-search", hidden: true }, searchLink);
+    function offerSearch() {
+      search.hidden = values.hidden || !name.value.trim();
+      searchLink.href = nutritionSearchUrl(name.value);
+    }
     function showValues() {
       chosen.hidden = true;
       values.hidden = false;
+      offerSearch();
     }
     // The barcode of the food in the form, and a count so that a slow answer to an old scan is dropped
     let code = "";
@@ -50,7 +58,7 @@ export const today = {
     source.id = "food-source";
     const form = element("form", { id: "food-form", className: "stack", noValidate: true },
       scanner.node,
-      element("label", {}, "Food", name), suggestions, chosen, source, values,
+      element("label", {}, "Food", name), suggestions, chosen, source, search, values,
       element("label", {}, "Servings eaten", servings),
       element("button", { type: "submit", className: "primary" }, "Add food"),
       message);
@@ -79,6 +87,7 @@ export const today = {
       chosenValues.textContent = `Per ${servingName(food)}: ${amounts(per)}`;
       chosen.hidden = false;
       values.hidden = true;
+      offerSearch();
       servings.focus();
       servings.select();
     }
@@ -153,6 +162,7 @@ export const today = {
         code = "";
         source.hidden = true;
       }
+      offerSearch();
       suggestions.replaceChildren(...matchingFoods(known(), name.value).map((food) => element("li", {},
         button(`${food.name}, per ${servingName(food)}`, () => choose(food)))));
     });
