@@ -1,5 +1,7 @@
 // What the app tracks, and the sums. No page or database code here.
 
+import { sameBarcode } from "./food-database.js";
+
 // "goal" marks the ones to reach; the others are amounts to stay within. Carbs are total carbs: nothing
 // is taken off for fiber or sugar.
 export const NUTRIENTS = [
@@ -93,12 +95,24 @@ export function matchingFoods(foods, typed, limit = 5) {
     .sort((a, b) => starts(a) - starts(b)).slice(0, limit);
 }
 
-// The latest version of each food eaten, by name, newest first
-export function recentFoods(foods) {
-  const seen = new Map();
-  for (const food of [...foods].sort((a, b) => b.at.localeCompare(a.at))) {
-    const name = food.name.toLowerCase();
-    if (!seen.has(name)) seen.set(name, food);
+// Each food a person has, newest first, from what was eaten and what was edited. A barcode says which food
+// it is, whatever it was called; without one, the name does. An edit also lists the names and barcodes the
+// food had before ("aliases" and "codes"), so that earlier entries still belong to it.
+export function myFoods(entries) {
+  const kept = [];
+  for (const entry of [...entries].sort((a, b) => b.at.localeCompare(a.at))) {
+    const names = [entry.name, ...(entry.aliases ?? [])].map((name) => name.toLowerCase());
+    const codes = [entry.code, ...(entry.codes ?? [])].filter(Boolean);
+    let match = kept.find((other) => codes.some((code) => other.codes.some((had) => sameBarcode(had, code)))
+      || (names.some((name) => other.names.has(name)) && !(codes.length && other.codes.length)));
+    if (!match) kept.push((match = { food: { ...entry }, names: new Set(), codes: [], saved: undefined }));
+    for (const name of names) match.names.add(name);
+    match.codes.push(...codes);
+    if (entry.code) match.food.code ??= entry.code;
+    // Only an edit has no day. Editing again changes the same record.
+    if (!entry.day && entry.id) match.saved ??= entry.id;
   }
-  return [...seen.values()];
+  return kept;
 }
+
+export const recentFoods = (entries) => myFoods(entries).map(({ food }) => food);
