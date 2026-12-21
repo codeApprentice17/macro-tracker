@@ -8,10 +8,12 @@ const FILES = [
   "styles.css",
   "manifest.webmanifest",
   "src/app/config.js",
+  "src/app/features/barcode-scanner.js",
   "src/app/features/index.js",
   "src/app/features/nutrient-fields.js",
   "src/app/features/targets.js",
   "src/app/features/today.js",
+  "src/app/rules/food-database.js",
   "src/app/rules/food.js",
   "src/core/backup.js",
   "src/core/cloud/account.js",
@@ -32,7 +34,12 @@ const FILES = [
   "icons/icon-512.png"
 ];
 const LIBRARIES = ["app", "auth", "firestore"].map((part) => `https://www.gstatic.com/firebasejs/13.5.1/firebase-${part}.js`);
-const URLS = new Set([...FILES, ...LIBRARIES].map((file) => new URL(file, self.location).href));
+// The barcode scanner, so scanning works with a poor signal in a store
+const SCANNER = [
+  "https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/ponyfill.js",
+  "https://fastly.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/reader/zxing_reader.wasm"
+];
+const URLS = new Set([...FILES, ...LIBRARIES, ...SCANNER].map((file) => new URL(file, self.location).href));
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
