@@ -27,6 +27,7 @@ const FILES = [
   "src/core/cloud/open.js",
   "src/core/cloud/roles.js",
   "src/core/cloud/start.js",
+  "src/core/cloud/token.js",
   "src/core/dom.js",
   "src/core/frame.js",
   "src/main.js",
