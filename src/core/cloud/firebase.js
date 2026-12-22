@@ -1,5 +1,6 @@
 // Everything that talks to Firebase
 import { roleOf } from "./roles.js";
+import { freshenToken } from "./token.js";
 
 const SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
 
@@ -25,8 +26,15 @@ export async function firebaseBackend(config, { offline }) {
     return spare;
   };
 
+  // Counts sign-in changes, so that one overtaken while its token was being replaced is dropped
+  let change = 0;
+
   return {
-    onUser: (callback) => auth.onAuthStateChanged(session, callback),
+    onUser: (callback) => auth.onAuthStateChanged(session, async (user) => {
+      const asked = ++change;
+      await freshenToken(user);
+      if (asked === change) callback(user);
+    }),
     signIn: (email, password) => auth.signInWithEmailAndPassword(session, email, password),
     signUp: (email, password) => auth.createUserWithEmailAndPassword(session, email, password),
     resetPassword: (email) => auth.sendPasswordResetEmail(session, email),
